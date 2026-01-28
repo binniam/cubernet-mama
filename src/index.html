@@ -1,0 +1,237 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>csTimer
+     - With PB</title>
+    <style>
+        :root {
+            --bg-color: #293829;
+            --container-bg: #1a1a1a;
+            --text-color: #cccccc;
+            --accent-color: #ffff00;
+            --ready-color: #00ff00;
+            --hold-color: #ff4444;
+            --border-color: #333333;
+            --pb-color: #67676767;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        .header {
+            width: 100%;
+            padding: 10px 20px;
+            background: #111;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            box-sizing: border-box;
+        }
+
+        #timer-display {
+            font-size: 120px;
+            color: var(--accent-color);
+            margin: 40px 0;
+            font-family: monospace;
+            cursor: default;
+            user-select: none;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 900px;
+            background: var(--container-bg);
+            padding: 20px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #111;
+            border-radius: 4px;
+            border-left: 4px solid var(--pb-color);
+        }
+
+        .best-label {
+            font-size: 14px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .best-value {
+            font-size: 24px;
+            color: var(--pb-color);
+            font-weight: bold;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background-color: #222;
+            color: #888;
+            font-size: 12px;
+            padding: 10px;
+            text-align: left;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 14px;
+        }
+
+        .scramble-box {
+            font-size: 18px;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #fff;
+            min-height: 40px;
+        }
+
+        .time-row:hover {
+            background-color: #252525;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div style="font-weight:bold; color:yellow;">CUBERNET <span style="color:var(--accent-color)"></span></div>
+    <div style="font-size:bold; color:yellow;">BINNIAM!</div>
+</div>
+
+<div id="timer-display">0:00</div>
+
+<div class="container">
+    <div class="scramble-box" id="scramble">Generating scramble...</div>
+    
+    <div class="stats-bar">
+        <span class="best-label">personal BEST</span>
+        <span class="best-value" id="best-time-display">--.--</span>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 10%;">No.</th>
+                <th style="width: 20%;">Time</th>
+                <th style="width: 70%;">Scramble</th>
+            </tr>
+        </thead>
+        <tbody id="solve-list"></tbody>
+    </table>
+</div>
+
+<script>
+    let timerDisplay = document.getElementById('timer-display');
+    let solveList = document.getElementById('solve-list');
+    let scrambleDisplay = document.getElementById('scramble');
+    let bestDisplay = document.getElementById('best-time-display');
+    
+    let startTime;
+    let timerInterval;
+    let isRunning = false;
+    let isReady = false;
+    let solveCount = 0;
+    let bestTime = Infinity;
+
+    function generateScramble() {
+        const moves = ["U", "D", "L", "R", "F", "B"];
+        const modifiers = ["", "'", "2"];
+        let scramble = [];
+        let lastMove = "";
+        for (let i = 0; i < 20; i++) {
+            let move = moves[Math.floor(Math.random() * moves.length)];
+            while (move === lastMove) move = moves[Math.floor(Math.random() * moves.length)];
+            scramble.push(move + modifiers[Math.floor(Math.random() * modifiers.length)]);
+            lastMove = move;
+        }
+        return scramble.join(" ");
+    }
+
+    let currentScramble = generateScramble();
+    scrambleDisplay.innerText = currentScramble;
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === "Space") {
+            e.preventDefault();
+            if (isRunning) {
+                stopTimer();
+            } else if (!isReady) {
+                timerDisplay.style.color = "var(--hold-color)";
+                isReady = true;
+            }
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code === "Space" && isReady && !isRunning) {
+            startTimer();
+        }
+    });
+
+    function startTimer() {
+        isRunning = true;
+        isReady = false;
+        startTime = Date.now();
+        timerDisplay.style.color = "var(--ready-color)";
+        timerInterval = setInterval(updateDisplay, 10);
+    }
+
+    function stopTimer() {
+        isRunning = false;
+        isReady = false;
+        clearInterval(timerInterval);
+        timerDisplay.style.color = "var(--accent-color)";
+        
+        let finalTime = parseFloat(timerDisplay.innerText);
+        updateBestTime(finalTime);
+        recordSolve(timerDisplay.innerText);
+        
+        currentScramble = generateScramble();
+        scrambleDisplay.innerText = currentScramble;
+    }
+
+    function updateDisplay() {
+        let time = (Date.now() - startTime) / 1000;
+        timerDisplay.innerText = time.toFixed(2);
+    }
+
+    function updateBestTime(currentTime) {
+        if (currentTime < bestTime) {
+            bestTime = currentTime;
+            bestDisplay.innerText = bestTime.toFixed(2);
+        }
+    }
+
+    function recordSolve(time) {
+        solveCount++;
+        let row = `<tr class="time-row">
+            <td>${solveCount}</td>
+            <td style="font-weight:bold; color:var(--accent-color);">${time}</td>
+            <td style="font-family:monospace; font-size:12px; color:#999;">${currentScramble}</td>
+        </tr>`;
+        solveList.insertAdjacentHTML('afterbegin', row);
+    }
+</script>
+
+</body>
+</html>
